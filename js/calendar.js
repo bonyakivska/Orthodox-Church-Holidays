@@ -291,8 +291,7 @@ async function loadFileConfig() {
 
 function stripHtml(value) {
   return value
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/p>/gi, "\n")
+    .replace(/<br\s*\/?>|<\/?(?:p|div|li|ul|ol|h[1-6])\b[^>]*>/gi, "\n")
     .replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
@@ -308,21 +307,22 @@ function parseHolidayText(description) {
     .filter(Boolean);
   const text = stripHtml(source);
   let summary = "", allowed = "", forbidden = "", photo = "";
-  let structured = false;
+  const markerPattern = /(?<![\p{L}\p{N}_])(КОРОТКО|НЕ\s*МОЖНО|НЕМОЖНО|НЕЛЬЗЯ|МОЖНО|МОЖНА|ФОТО|КАРТИНКА|ИЗОБРАЖЕНИЕ|IMAGE)\s*[:\-]\s*/giu;
+  const markers = [...text.matchAll(markerPattern)];
   const rest = [];
-  for (const line of text.split(/\n/)) {
-    const match = line.match(/^\s*(КОРОТКО|МОЖНО|МОЖНА|НЕ МОЖНО|НЕМОЖНО|НЕЛЬЗЯ|НЕ МОЖНА|НЕМОЖНА|ФОТО|КАРТИНКА|ИЗОБРАЖЕНИЕ|IMAGE)\s*[:\-]\s*(.*)$/i);
-    if (!match) {
-      if (line.trim()) rest.push(line.trim());
-      continue;
+  let structured = markers.length > 0;
+  if (markers.length) {
+    if (text.slice(0, markers[0].index).trim()) rest.push(text.slice(0, markers[0].index).trim());
+    for (let i = 0; i < markers.length; i++) {
+      const marker = markers[i];
+      const end = markers[i + 1]?.index ?? text.length;
+      const key = marker[1].toUpperCase().replace(/\s+/g, "");
+      const val = text.slice(marker.index + marker[0].length, end).trim();
+      if (key === "КОРОТКО") summary = val;
+      else if (key === "МОЖНО" || key === "МОЖНА") allowed = val;
+      else if (key.startsWith("НЕ") || key === "НЕЛЬЗЯ") forbidden = val;
+      else if (key === "ФОТО" || key === "КАРТИНКА" || key === "ИЗОБРАЖЕНИЕ" || key === "IMAGE") photo = val;
     }
-    structured = true;
-    const key = match[1].toUpperCase().replace(/\s+/g, "");
-    const val = match[2].trim();
-    if (key === "КОРОТКО") summary = val;
-    else if (key === "МОЖНО" || key === "МОЖНА") allowed = val;
-    else if (key.startsWith("НЕ")) forbidden = val;
-    else if (key === "ФОТО" || key === "КАРТИНКА" || key === "ИЗОБРАЖЕНИЕ" || key === "IMAGE") photo = val;
   }
   if (!summary) summary = rest.join(" ");
   if (!photo && htmlImages.length) photo = htmlImages[0];
@@ -334,7 +334,7 @@ function parseHolidayText(description) {
     }
   }
   photo = photo.replace(/[),.;]+$/, "");
-  return { summary, allowed, forbidden, photo, structured };
+  return { summary: summary.replace(/\s+/g, " ").trim(), allowed, forbidden, photo, structured };
 }
 
 const SERVICE_RE = /служб|литург|всенощн|молебн|панихид|вечерн|утрен/i;
@@ -499,14 +499,14 @@ function renderDayPanel() {
   for (const f of [...feasts, ...services]) {
     const photoUrl = f.photo ? safeImageUrl(f.photo) : "";
     html += `<div class="feast-item">
-      <div class="title">${escapeHtml(f.title)}${f.source === "google" ? '<span class="source">Google</span>' : ""}${f.service ? '<span class="source">служба</span>' : ""}</div>
+      <div class="title">${escapeHtml(f.title)}${f.source === "google" ? ' <span class="source">Google</span>' : ""}${f.service ? ' <span class="source">служба</span>' : ""}</div>
       ${f.summary ? `<div class="meta">${escapeHtml(f.summary)}</div>` : ""}
       ${photoUrl ? `<img class="feast-image" src="${escapeHtml(photoUrl)}" alt="${escapeHtml(f.title)}" loading="lazy">` : ""}
     </div>`;
   }
 
   html += `<div class="fasting-box">
-    <strong>По уставу на этот день</strong>
+    <strong>${customRule ? "По календарю на этот день" : "По уставу на этот день"}</strong>
     <div class="fasting-detail"><span>Можно</span><p>${escapeHtml(rule.allowed)}</p></div>
     <div class="fasting-detail"><span>Нельзя</span><p>${escapeHtml(rule.forbidden)}</p></div>
   </div>`;
