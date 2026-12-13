@@ -319,9 +319,13 @@ function parseHolidayText(description) {
   }
   if (!summary) summary = rest.join(" ");
   if (!photo) {
-    const url = text.match(/https?:\/\/\S+\.(?:jpg|jpeg|png|webp|gif)/i);
-    if (url) photo = url[0].replace(/[),.;]+$/, "");
+    const url = summary.match(/https?:\/\/[^\s<>"']+\.(?:jpg|jpeg|png|webp|gif)(?:\?[^\s<>"']*)?/i);
+    if (url) {
+      photo = url[0].replace(/[),.;]+$/, "");
+      summary = summary.replace(url[0], "").trim();
+    }
   }
+  photo = photo.replace(/[),.;]+$/, "");
   return { summary, allowed, forbidden, photo, structured };
 }
 
@@ -366,14 +370,14 @@ async function fetchGoogleFeasts(config, from, to) {
       if (!date) return null;
       const parsed = parseHolidayText(ev.description);
       const service = !parsed.structured && SERVICE_RE.test(ev.summary || "");
-      const rule = fastingOn(date);
       return {
         id: `g-${ev.id || date + "-" + ev.summary}`,
         date,
         title: ev.summary || "Праздник",
         summary: parsed.summary,
-        allowed: parsed.allowed || (service ? "" : rule.allowed),
-        forbidden: parsed.forbidden || (service ? "" : rule.forbidden),
+        allowed: parsed.allowed,
+        forbidden: parsed.forbidden,
+        customFast: Boolean(parsed.allowed || parsed.forbidden),
         photo: parsed.photo || undefined,
         source: "google",
         rank: "parish",
@@ -467,7 +471,14 @@ function renderDayPanel() {
   const byDate = allFeasts();
   const feasts = (byDate.get(date) || []).filter((f) => !f.service);
   const services = (byDate.get(date) || []).filter((f) => f.service);
-  const rule = fastingOn(date);
+  const defaultRule = fastingOn(date);
+  const customRule = feasts.find((f) => f.customFast);
+  const rule = customRule
+    ? {
+        allowed: customRule.allowed || defaultRule.allowed,
+        forbidden: customRule.forbidden || defaultRule.forbidden,
+      }
+    : defaultRule;
 
   let html = `<h3>${formatRu(date, { weekday: true })}</h3>`;
 
@@ -476,18 +487,18 @@ function renderDayPanel() {
   }
 
   for (const f of [...feasts, ...services]) {
+    const photoUrl = f.photo ? safeImageUrl(f.photo) : "";
     html += `<div class="feast-item">
       <div class="title">${escapeHtml(f.title)}${f.source === "google" ? '<span class="source">Google</span>' : ""}${f.service ? '<span class="source">служба</span>' : ""}</div>
       ${f.summary ? `<div class="meta">${escapeHtml(f.summary)}</div>` : ""}
-      ${f.allowed && !f.service ? `<div class="meta"><strong>Можно:</strong> ${escapeHtml(f.allowed)}</div>` : ""}
-      ${f.forbidden && !f.service ? `<div class="meta"><strong>Нельзя:</strong> ${escapeHtml(f.forbidden)}</div>` : ""}
+      ${photoUrl ? `<img class="feast-image" src="${escapeHtml(photoUrl)}" alt="${escapeHtml(f.title)}" loading="lazy">` : ""}
     </div>`;
   }
 
   html += `<div class="fasting-box">
     <strong>По уставу на этот день</strong>
-    <div>Можно: ${escapeHtml(rule.allowed)}</div>
-    <div>Нельзя: ${escapeHtml(rule.forbidden)}</div>
+    <div class="fasting-detail"><span>Можно</span><p>${escapeHtml(rule.allowed)}</p></div>
+    <div class="fasting-detail"><span>Нельзя</span><p>${escapeHtml(rule.forbidden)}</p></div>
   </div>`;
 
   panel.innerHTML = html;
@@ -499,6 +510,15 @@ function escapeHtml(str) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function safeImageUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
 }
 
 function updateStatus() {
