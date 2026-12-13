@@ -295,16 +295,23 @@ function stripHtml(value) {
     .replace(/<\/p>/gi, "\n")
     .replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/g, " ")
-    .replace(/&/g, "&");
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
 }
 
 function parseHolidayText(description) {
-  const text = stripHtml(description || "");
+  const source = description || "";
+  const htmlImages = [...source.matchAll(/<img\b[^>]*\bsrc\s*=\s*(["'])(.*?)\1[^>]*>/gi)]
+    .map((match) => match[2])
+    .filter(Boolean);
+  const text = stripHtml(source);
   let summary = "", allowed = "", forbidden = "", photo = "";
   let structured = false;
   const rest = [];
   for (const line of text.split(/\n/)) {
-    const match = line.match(/^\s*(КОРОТКО|МОЖНА|НЕЛЬЗЯ|НЕ МОЖНА|НЕМОЖНА|ФОТО)\s*:\s*(.*)$/i);
+    const match = line.match(/^\s*(КОРОТКО|МОЖНО|МОЖНА|НЕ МОЖНО|НЕМОЖНО|НЕЛЬЗЯ|НЕ МОЖНА|НЕМОЖНА|ФОТО|КАРТИНКА|ИЗОБРАЖЕНИЕ|IMAGE)\s*[:\-]\s*(.*)$/i);
     if (!match) {
       if (line.trim()) rest.push(line.trim());
       continue;
@@ -313,13 +320,14 @@ function parseHolidayText(description) {
     const key = match[1].toUpperCase().replace(/\s+/g, "");
     const val = match[2].trim();
     if (key === "КОРОТКО") summary = val;
-    else if (key === "МОЖНА") allowed = val;
+    else if (key === "МОЖНО" || key === "МОЖНА") allowed = val;
     else if (key.startsWith("НЕ")) forbidden = val;
-    else if (key === "ФОТО") photo = val;
+    else if (key === "ФОТО" || key === "КАРТИНКА" || key === "ИЗОБРАЖЕНИЕ" || key === "IMAGE") photo = val;
   }
   if (!summary) summary = rest.join(" ");
+  if (!photo && htmlImages.length) photo = htmlImages[0];
   if (!photo) {
-    const url = summary.match(/https?:\/\/[^\s<>"']+\.(?:jpg|jpeg|png|webp|gif)(?:\?[^\s<>"']*)?/i);
+    const url = text.match(/https?:\/\/[^\s<>"']+/i);
     if (url) {
       photo = url[0].replace(/[),.;]+$/, "");
       summary = summary.replace(url[0], "").trim();
@@ -370,6 +378,8 @@ async function fetchGoogleFeasts(config, from, to) {
       if (!date) return null;
       const parsed = parseHolidayText(ev.description);
       const service = !parsed.structured && SERVICE_RE.test(ev.summary || "");
+      const imageAttachment = (ev.attachments || [])
+        .find((attachment) => String(attachment.mimeType || "").startsWith("image/") || /(?:jpg|jpeg|png|webp|gif)$/i.test(attachment.fileUrl || ""));
       return {
         id: `g-${ev.id || date + "-" + ev.summary}`,
         date,
@@ -378,7 +388,7 @@ async function fetchGoogleFeasts(config, from, to) {
         allowed: parsed.allowed,
         forbidden: parsed.forbidden,
         customFast: Boolean(parsed.allowed || parsed.forbidden),
-        photo: parsed.photo || undefined,
+        photo: parsed.photo || imageAttachment?.fileUrl || undefined,
         source: "google",
         rank: "parish",
         service,
@@ -515,7 +525,12 @@ function escapeHtml(str) {
 function safeImageUrl(value) {
   try {
     const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:" ? url.href : "";
+    if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+    if (url.hostname === "drive.google.com") {
+      const match = url.pathname.match(/\/file\/d\/([^/]+)/);
+      if (match) return `https://lh3.googleusercontent.com/d/${match[1]}`;
+    }
+    return url.href;
   } catch {
     return "";
   }
