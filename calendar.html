@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Календарь — Храм Іоана Воїна, Полтава</title>
+  <meta name="description" content="Православный календарь храма Іоана Воїна в Полтаве. Праздники, пост, расписание служб из Google Календаря." />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="./index.html" class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M12 2v20M8 6h8M9 10h6M10 14h4" />
+          <circle cx="12" cy="4" r="1.5" fill="currentColor" stroke="none" />
+        </svg>
+        <span>Храм Іоана Воїна</span>
+      </a>
+      <button type="button" class="burger" aria-expanded="false" aria-controls="site-menu" aria-label="Меню">
+        <span class="burger-icon"></span>
+      </button>
+    </div>
+    <nav id="site-menu" class="menu-sheet" aria-hidden="true">
+      <ul>
+        <li><a href="./index.html">Главная</a></li>
+        <li><a href="./index.html#about">О храме</a></li>
+        <li><a href="./calendar.html">Календарь</a></li>
+        <li><a href="./index.html#contacts">Контакты</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main class="cal-page">
+    <p class="section-label">Календарь храма</p>
+    <h1 style="font-family:var(--font-display);font-size:clamp(2rem,4vw,3rem);font-weight:500;margin:0.25rem 0 0.75rem;">Праздники по датам</h1>
+    <p style="max-width:36rem;opacity:0.8;margin:0;">
+      Нажмите день, чтобы прочитать праздник: коротко, что можно и чего нельзя.
+      Записи служб и приходских событий можно вести в Google Календаре.
+    </p>
+
+    <div class="cal-layout">
+      <section class="cal-card" aria-label="Месяц">
+        <div class="cal-nav">
+          <button type="button" class="icon-btn" id="prev-month" aria-label="Предыдущий месяц">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <h2 id="month-label">—</h2>
+          <button type="button" class="icon-btn" id="next-month" aria-label="Следующий месяц">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+        <div class="weekdays" id="weekdays"></div>
+        <div class="days-grid" id="days-grid"></div>
+      </section>
+
+      <aside class="day-panel" id="day-panel" aria-live="polite">
+        <p style="opacity:0.6">Выберите день</p>
+      </aside>
+    </div>
+
+
+    
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p class="name">Храм Іоана Воїна</p>
+      <p>Украинская Православная Церковь · Полтавская епархия</p>
+      <p>36007, Полтава, ул. Решетиловская, 64б</p>
+    </div>
+  </footer>
+
+  <script src="./js/calendar.js"></script>
+</body>
+</html>
